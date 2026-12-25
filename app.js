@@ -89,7 +89,7 @@ async function show(card,{file:f,handle}){
  let r=null,aiErr='';await ollamaReady;if(S.ep&&(f.type.startsWith('image/')||/\.(ico|bmp|svg|webp|gif)$/i.test(f.name))){try{r={text:'',ai:await aiImage(f),info:'Image'}}catch(e){aiErr=e.message}}if(!r)r=await readText(f);const t=r.text||'';
  const stem=f.name.replace(/\.[^.]+$/,'');const fd=stem.match(/(20\d\d)[-_.]?(\d\d)[-_.]?(\d\d)/);
  let p={date:findDate(t)||(fd&&+fd[2]>=1&&+fd[2]<=12&&+fd[3]>=1&&+fd[3]<=31?fd[1]+'-'+fd[2]+'-'+fd[3]:''),org:findOrg(t),type:findType(t,f),detail:findDetail(t),person:'',topic:t.trim()?topic(t):(r.caption?capTopic(r.caption):'')};if(['Document','Photo'].includes(p.type)&&p.topic)p.type=f.type.startsWith('image/')&&!t.trim()?'':(p.type==='Photo'?'Screenshot':'');if(f.type.startsWith('image/')&&t.trim()&&p.type==='')p.type='Screenshot';let sum=r.caption&&!t.trim()?'Picture of '+r.caption.replace(/\.+$/,'')+'.':summarize(t),via=r.caption&&!t.trim()?'On-device image description':'Content rules';
- let usedAI=!!r.ai;if(S.ep&&!r.ai){try{const a=await ai(t,f,r.caption);p=Object.assign(p,Object.fromEntries(Object.entries(a).filter(([k,v])=>v&&k!=='summary')));sum=a.summary||sum;via='AI';usedAI=true}catch(e){via='Built-in rules ('+e.message+')'}}
+ let usedAI=!!r.ai;if(S.ep&&!r.ai&&!autoEp){try{const a=await ai(t,f,r.caption);p=Object.assign(p,Object.fromEntries(Object.entries(a).filter(([k,v])=>v&&k!=='summary')));sum=a.summary||sum;via='AI';usedAI=true}catch(e){via='Built-in rules ('+e.message+')'}}
  let name=build(p,f);let smart=[];card._unsure=!usedAI&&!t.trim()&&!r.title&&!r.brand&&f.type.startsWith('image/');if(usedAI){}else if(r.brand&&!r.title&&!t.trim()){const E=ext(f.name)?'.'+ext(f.name):'';const b=clean(r.brand);p.topic=r.brand;p.type='Logo';name=b+'-Logo'+E;smart=[b+E,...(r.title?[clean(r.title)+E]:[]),...(r.caption?captionNames(r.caption).map(x=>x+E):[])];sum='The '+r.brand+' logo'+(r.caption?' (looks like '+r.caption.replace(/\.+$/,'')+')':'')+'.'}
  else if(r.caption&&!t.trim()&&!r.title){const E=ext(f.name)?'.'+ext(f.name):'';const cn=captionNames(r.caption);if(cn.length){p.topic=cn[0];name=cn[0]+E;smart=cn.slice(1).map(x=>x+E).concat(capTopic(r.caption)+E)}}
  else if(r.title&&!t.trim()){const ph=await phrase(r.title);if(ph){const E=ext(f.name)?'.'+ext(f.name):'';p.topic=ph;p.type='Logo';name=clean(ph)+E;smart=[clean(ph.split(' ').slice(0,2).join(' '))+E,clean(ph+' Logo')+E];sum='Image showing the text "'+ph+'".'}else{smart=await smartNames(r.title);const E=ext(f.name)?'.'+ext(f.name):'';p.topic=smart[0]||r.title;name=(smart[0]?smart[0]:clean(r.title))+E;smart=smart.slice(1).map(x=>x+E).concat(clean(r.title)+E);sum='Image showing the text "'+r.title+'"'+(smart.length&&p.topic!==r.title?' (reads as '+p.topic+')':'')+'.'}}
@@ -263,10 +263,11 @@ async function phrase(raw){const D=await dict();if(!D)return '';const out=[];
   if(!split)return '';out.push(split.a,split.b)}
  return out.length>=2&&out.length<=6&&new Set(out).size===out.length?out.map(w=>w[0].toUpperCase()+w.slice(1)).join(' '):''}
 
+let autoEp=false; // auto-detected Ollama is used for images only
 // AI vision naming for images. On this PC, Ollama is detected and used automatically.
 const ollamaReady=(async()=>{if(S.ep||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  try{const j=await(await fetch('http://localhost:11434/api/tags',{signal:AbortSignal.timeout(4000)})).json();
-  if(j.models?.some(m=>m.name.startsWith('qwen2.5vl'))){S.ep='http://localhost:11434/v1/chat/completions';S.mdl='qwen2.5vl:3b'}}catch{}})();
+  if(j.models?.some(m=>m.name.startsWith('qwen2.5vl'))){S.ep='http://localhost:11434/v1/chat/completions';S.mdl='qwen2.5vl:3b';autoEp=true}}catch{}})();
 async function aiImage(f){setStat('AI is looking at '+f.name+' (on this PC this can take a few minutes)...');
  const bmp=await createImageBitmap(await toPng(f));const k=Math.min(1,Math.sqrt(589824/(bmp.width*bmp.height)));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
@@ -305,3 +306,11 @@ function foregroundColor(bmp){const N=96,c=document.createElement('canvas');c.wi
  for(let i=0;i<p.length;i+=4){const k=colorName(p[i],p[i+1],p[i+2]);all[k]=(all[k]||0)+1;
   if(Math.hypot(p[i]-bg[1],p[i+1]-bg[2],p[i+2]-bg[3])>90)n[k]=(n[k]||0)+1}
  const top=o=>(Object.entries(o).sort((a,b)=>b[1]-a[1])[0]||[''])[0];return top(n)||top(all)}
+
+// Hide the drop area once files are listed; dragging files onto the page brings it back.
+(()=>{const drop=$('drop'),list=$('list');const add=document.createElement('button');add.textContent='+ Add files';add.onclick=()=>$('pick').click();$('renAll').before(add);
+ const sync=()=>{const has=list.children.length>0;drop.style.display=has?'none':'';add.style.display=has?'':'none'};
+ new MutationObserver(sync).observe(list,{childList:true});sync();
+ document.addEventListener('dragenter',e=>{if(e.dataTransfer?.types.includes('Files'))drop.style.display=''});
+ document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();sync()});
+ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)sync()})})();

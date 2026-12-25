@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>File Namer</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#4f46e5">
+<title>File Namer</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg?v=2"><meta name="theme-color" content="#4f46e5">
 <script>
 const UI=Object.assign({theme:'auto',accent:'#4f46e5',layout:'list',thumb:132,density:'cozy',radius:16,font:'Segoe UI Variable, Segoe UI',glass:true},JSON.parse(localStorage.fnUI||'{}'));
 function applyUI(){const r=document.documentElement,dark=UI.theme==='dark'||(UI.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
@@ -72,7 +72,7 @@ input[type=range]{width:100%;accent-color:var(--a)}
 .foot{position:sticky;bottom:-22px;background:var(--solid);padding:14px 0;margin-top:18px;display:flex;gap:10px;border-top:1px solid var(--ln)}
 @media(max-width:560px){:root{--th:84px}header .sub{display:none}.bar .seg{display:none}}
 </style></head><body>
-<header><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
+<header><img class="logo" src="icon.svg?v=2" alt="">
 <div><h1>File Namer</h1><div class="sub">Understands your files and suggests clear names</div></div><div class="sp"></div>
 <button class="ghost" id="themeBtn" title="Toggle theme">&#9680;</button><button id="setBtn">&#9881; Settings</button></header>
 <main>
@@ -105,7 +105,7 @@ input[type=range]{width:100%;accent-color:var(--a)}
 <label>API key (stored only in this browser)</label><input type="password" id="key">
 <div class="foot"><button class="p" value="ok" id="save">Save</button><button value="cancel" formnovalidate>Close</button><div class="sp"></div><button type="button" class="ghost" id="uReset">Reset look</button></div>
 </form></dialog>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 <script>
 (()=>{const $=id=>document.getElementById(id);const ACC=['#4f46e5','#2563eb','#0891b2','#059669','#ca8a04','#ea580c','#e11d48','#c026d3','#475569'];
  const sw=$('uAcc');ACC.forEach(c=>{const i=document.createElement('i');i.style.background=c;i.onclick=()=>{UI.accent=c;applyUI();sync()};sw.append(i)});
