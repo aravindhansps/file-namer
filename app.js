@@ -83,7 +83,7 @@ async function ai(text,f,cap){const img=f.type.startsWith('image/')&&f.size<8e6?
 // ---------- UI ----------
 async function analyze(items){$('status').textContent='Reading '+items.length+' file(s)...';
  for(const it of items){const card=document.createElement('div');card.className='card';card.innerHTML=`<h3></h3><div class="m">Reading...</div>`;card.querySelector('h3').textContent=it.file.name;$('list').prepend(card);
-  try{await show(card,it)}catch(e){card.querySelector('.m').textContent='Could not read: '+((e&&e.message)||String(e||'unknown error'))}}
+  try{await show(card,it);card._file=it.file;await dedupe()}catch(e){card.querySelector('.m').textContent='Could not read: '+((e&&e.message)||String(e||'unknown error'))}}
  $('status').textContent=''}
 async function show(card,{file:f,handle}){
  let r=null,aiErr='';await ollamaReady;if(S.ep&&(f.type.startsWith('image/')||/\.(ico|bmp|svg|webp|gif)$/i.test(f.name))){try{r={text:'',ai:await aiImage(f),info:'Image'}}catch(e){aiErr=e.message}}if(!r)r=await readText(f);const t=r.text||'';
@@ -275,3 +275,22 @@ async function aiImage(f){setStat('AI is looking at '+f.name+' (on this PC this 
    {role:'system',content:'You name image files. Return JSON: {"summary":"one sentence","org":"brand or company shown, or empty","name":"short file name, 1-5 words, no extension"}. Read any text in the image exactly. If it is a brand logo, name the brand, e.g. Spotify Logo.'},
    {role:'user',content:[{type:'text',text:'Name this image.'},{type:'image_url',image_url:{url:c.toDataURL('image/png')}}]}]})});
  if(!res.ok)throw new Error('request '+res.status);const a=JSON.parse((await res.json()).choices[0].message.content);if(!a.name)throw new Error('no name returned');return a}
+
+// Same suggested name more than once: add dimensions, then main color, then a number.
+async function traits(f){try{const b=await createImageBitmap(await toPng(f));const orig=await createImageBitmap(f).catch(()=>b);
+  const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.drawImage(b,0,0,32,32);const p=g.getImageData(0,0,32,32).data,n={};
+  for(let i=0;i<p.length;i+=4){const k=colorName(p[i],p[i+1],p[i+2]);n[k]=(n[k]||0)+1}
+  const top=Object.entries(n).sort((a,b)=>b[1]-a[1]);const main=top.find(([k,v])=>k!=='White'&&v>60)||top[0];
+  return {size:orig.width+'x'+orig.height,color:main[0]}}catch{return {size:Math.max(1,Math.round(f.size/1024))+'KB',color:''}}}
+function colorName(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(mx<50)return 'Black';if(d<30)return mn>215?'White':'Gray';
+ let h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;return h<15||h>=345?'Red':h<45?'Orange':h<70?'Yellow':h<165?'Green':h<200?'Teal':h<255?'Blue':h<290?'Purple':'Pink'}
+function uniqueNames(items){const E=n=>(n.match(/\.[^.]+$/)||[''])[0],stem=n=>n.slice(0,n.length-E(n).length);
+ for(const keys of [['size'],['color'],['size','color']]){const out=items.map(x=>[stem(x.base),...keys.map(k=>x[k]).filter(Boolean)].join('_')+E(x.base));
+  if(new Set(out.map(n=>n.toLowerCase())).size===out.length)return out}
+ return items.map((x,i)=>[stem(x.base),x.size,x.color,i+1].filter(Boolean).join('_')+E(x.base))}
+async function dedupe(){const groups={};
+ for(const c of document.querySelectorAll('#list .card')){const nm=c.querySelector('.nm');if(!nm||!c._file||c._done)continue;
+  if(c._auto===undefined){c._base=c._auto=nm.value}if(nm.value!==c._auto)continue;(groups[c._base.toLowerCase()]=groups[c._base.toLowerCase()]||[]).push(c)}
+ for(const g of Object.values(groups)){if(g.length<2)continue;
+  const items=[];for(const c of g){c._traits=c._traits||await traits(c._file);items.push({base:c._base,...c._traits})}
+  uniqueNames(items).forEach((n,i)=>{g[i]._auto=g[i].querySelector('.nm').value=n})}}
