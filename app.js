@@ -276,18 +276,16 @@ async function aiImage(f){setStat('AI is looking at '+f.name+' (on this PC this 
    {role:'user',content:[{type:'text',text:'Name this image.'},{type:'image_url',image_url:{url:c.toDataURL('image/png')}}]}]})});
  if(!res.ok)throw new Error('request '+res.status);const a=JSON.parse((await res.json()).choices[0].message.content);if(!a.name)throw new Error('no name returned');return a}
 
-// Same suggested name more than once: add dimensions, then main color, then a number.
+// Same suggested name more than once: add the main foreground color, then dimensions, then a number.
 async function traits(f){try{const b=await createImageBitmap(await toPng(f));const orig=await createImageBitmap(f).catch(()=>b);
-  const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.drawImage(b,0,0,32,32);const p=g.getImageData(0,0,32,32).data,n={};
-  for(let i=0;i<p.length;i+=4){const k=colorName(p[i],p[i+1],p[i+2]);n[k]=(n[k]||0)+1}
-  const top=Object.entries(n).sort((a,b)=>b[1]-a[1]);const main=top.find(([k,v])=>k!=='White'&&v>60)||top[0];
-  return {size:orig.width+'x'+orig.height,color:main[0]}}catch{return {size:Math.max(1,Math.round(f.size/1024))+'KB',color:''}}}
+  const color=foregroundColor(b);
+  return {size:orig.width+'x'+orig.height,color}}catch{return {size:Math.max(1,Math.round(f.size/1024))+'KB',color:''}}}
 function colorName(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(mx<50)return 'Black';if(d<30)return mn>215?'White':'Gray';
  let h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;return h<15||h>=345?'Red':h<45?'Orange':h<70?'Yellow':h<165?'Green':h<200?'Teal':h<255?'Blue':h<290?'Purple':'Pink'}
 function uniqueNames(items){const E=n=>(n.match(/\.[^.]+$/)||[''])[0],stem=n=>n.slice(0,n.length-E(n).length);
- for(const keys of [['size'],['color'],['size','color']]){const out=items.map(x=>[stem(x.base),...keys.map(k=>x[k]).filter(Boolean)].join('_')+E(x.base));
+ for(const keys of [['color'],['size'],['color','size']]){const out=items.map(x=>[stem(x.base),...keys.map(k=>x[k]).filter(Boolean)].join('_')+E(x.base));
   if(new Set(out.map(n=>n.toLowerCase())).size===out.length)return out}
- return items.map((x,i)=>[stem(x.base),x.size,x.color,i+1].filter(Boolean).join('_')+E(x.base))}
+ return items.map((x,i)=>[stem(x.base),x.color,x.size,i+1].filter(Boolean).join('_')+E(x.base))}
 async function dedupe(){const groups={};
  for(const c of document.querySelectorAll('#list .card')){const nm=c.querySelector('.nm');if(!nm||!c._file||c._done)continue;
   if(c._auto===undefined){c._base=c._auto=nm.value}if(nm.value!==c._auto)continue;(groups[c._base.toLowerCase()]=groups[c._base.toLowerCase()]||[]).push(c)}
@@ -300,3 +298,10 @@ document.addEventListener('click',e=>{const tag=e.target.closest('.kv span');if(
  const ext=(nm.value.match(/\.[^.]+$/)||[''])[0];let parts=nm.value.slice(0,nm.value.length-ext.length).split('_').filter(Boolean);const t=clean(tag.textContent);if(!t)return;
  const has=parts.some(p=>p.toLowerCase()===t.toLowerCase());parts=has?parts.filter(p=>p.toLowerCase()!==t.toLowerCase()):[...parts,t];if(parts.length)nm.value=parts.join('_')+ext});
 new MutationObserver(()=>document.querySelectorAll('.kv span:not([title])').forEach(s=>{s.title='Click to add to or remove from the name';s.style.cursor='pointer'})).observe(document.getElementById('list'),{childList:true,subtree:true});
+// Main color of the subject: the background (the color around the edges) and transparent pixels are ignored.
+function foregroundColor(bmp){const N=96,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,N,N);const p=g.getImageData(0,0,N,N).data;
+ const edge={};for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(x>1&&x<N-2&&y>1&&y<N-2)continue;const i=(y*N+x)*4;const k=[p[i],p[i+1],p[i+2]].map(v=>v>>4).join();(edge[k]=edge[k]||[0,p[i],p[i+1],p[i+2]])[0]++}
+ const bg=Object.values(edge).sort((a,b)=>b[0]-a[0])[0];const n={},all={};
+ for(let i=0;i<p.length;i+=4){const k=colorName(p[i],p[i+1],p[i+2]);all[k]=(all[k]||0)+1;
+  if(Math.hypot(p[i]-bg[1],p[i+1]-bg[2],p[i+2]-bg[3])>90)n[k]=(n[k]||0)+1}
+ const top=o=>(Object.entries(o).sort((a,b)=>b[1]-a[1])[0]||[''])[0];return top(n)||top(all)}

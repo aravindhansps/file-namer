@@ -105,7 +105,7 @@ input[type=range]{width:100%;accent-color:var(--a)}
 <label>API key (stored only in this browser)</label><input type="password" id="key">
 <div class="foot"><button class="p" value="ok" id="save">Save</button><button value="cancel" formnovalidate>Close</button><div class="sp"></div><button type="button" class="ghost" id="uReset">Reset look</button></div>
 </form></dialog>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 <script>
 (()=>{const $=id=>document.getElementById(id);const ACC=['#4f46e5','#2563eb','#0891b2','#059669','#ca8a04','#ea580c','#e11d48','#c026d3','#475569'];
  const sw=$('uAcc');ACC.forEach(c=>{const i=document.createElement('i');i.style.background=c;i.onclick=()=>{UI.accent=c;applyUI();sync()};sw.append(i)});
