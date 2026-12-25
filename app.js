@@ -268,7 +268,7 @@ const ollamaReady=(async()=>{if(S.ep||!/^(127\.0\.0\.1|localhost)$/.test(locatio
  try{const j=await(await fetch('http://localhost:11434/api/tags',{signal:AbortSignal.timeout(4000)})).json();
   if(j.models?.some(m=>m.name.startsWith('qwen2.5vl'))){S.ep='http://localhost:11434/v1/chat/completions';S.mdl='qwen2.5vl:3b'}}catch{}})();
 async function aiImage(f){setStat('AI is looking at '+f.name+' (on this PC this can take a few minutes)...');
- const bmp=await createImageBitmap(await toPng(f));const k=Math.min(1,Math.sqrt(921600/(bmp.width*bmp.height)));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+ const bmp=await createImageBitmap(await toPng(f));const k=Math.min(1,Math.sqrt(589824/(bmp.width*bmp.height)));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
  const res=await fetch(S.ep,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},S.key?{Authorization:'Bearer '+S.key}:{}),
   body:JSON.stringify({model:S.mdl||'gpt-4o-mini',temperature:0,response_format:{type:'json_object'},messages:[
