@@ -86,14 +86,14 @@ async function analyze(items){$('status').textContent='Reading '+items.length+' 
   try{await show(card,it)}catch(e){card.querySelector('.m').textContent='Could not read: '+((e&&e.message)||String(e||'unknown error'))}}
  $('status').textContent=''}
 async function show(card,{file:f,handle}){
- const r=await readText(f);const t=r.text||'';
+ let r=null,aiErr='';await ollamaReady;if(S.ep&&(f.type.startsWith('image/')||/\.(ico|bmp|svg|webp|gif)$/i.test(f.name))){try{r={text:'',ai:await aiImage(f),info:'Image'}}catch(e){aiErr=e.message}}if(!r)r=await readText(f);const t=r.text||'';
  const stem=f.name.replace(/\.[^.]+$/,'');const fd=stem.match(/(20\d\d)[-_.]?(\d\d)[-_.]?(\d\d)/);
  let p={date:findDate(t)||(fd&&+fd[2]>=1&&+fd[2]<=12&&+fd[3]>=1&&+fd[3]<=31?fd[1]+'-'+fd[2]+'-'+fd[3]:''),org:findOrg(t),type:findType(t,f),detail:findDetail(t),person:'',topic:t.trim()?topic(t):(r.caption?capTopic(r.caption):'')};if(['Document','Photo'].includes(p.type)&&p.topic)p.type=f.type.startsWith('image/')&&!t.trim()?'':(p.type==='Photo'?'Screenshot':'');if(f.type.startsWith('image/')&&t.trim()&&p.type==='')p.type='Screenshot';let sum=r.caption&&!t.trim()?'Picture of '+r.caption.replace(/\.+$/,'')+'.':summarize(t),via=r.caption&&!t.trim()?'On-device image description':'Content rules';
- let usedAI=false;if(S.ep){try{const a=await ai(t,f,r.caption);p=Object.assign(p,Object.fromEntries(Object.entries(a).filter(([k,v])=>v&&k!=='summary')));sum=a.summary||sum;via='AI';usedAI=true}catch(e){via='Built-in rules ('+e.message+')'}}
+ let usedAI=!!r.ai;if(S.ep&&!r.ai){try{const a=await ai(t,f,r.caption);p=Object.assign(p,Object.fromEntries(Object.entries(a).filter(([k,v])=>v&&k!=='summary')));sum=a.summary||sum;via='AI';usedAI=true}catch(e){via='Built-in rules ('+e.message+')'}}
  let name=build(p,f);let smart=[];card._unsure=!usedAI&&!t.trim()&&!r.title&&!r.brand&&f.type.startsWith('image/');if(usedAI){}else if(r.brand&&!r.title&&!t.trim()){const E=ext(f.name)?'.'+ext(f.name):'';const b=clean(r.brand);p.topic=r.brand;p.type='Logo';name=b+'-Logo'+E;smart=[b+E,...(r.title?[clean(r.title)+E]:[]),...(r.caption?captionNames(r.caption).map(x=>x+E):[])];sum='The '+r.brand+' logo'+(r.caption?' (looks like '+r.caption.replace(/\.+$/,'')+')':'')+'.'}
  else if(r.caption&&!t.trim()&&!r.title){const E=ext(f.name)?'.'+ext(f.name):'';const cn=captionNames(r.caption);if(cn.length){p.topic=cn[0];name=cn[0]+E;smart=cn.slice(1).map(x=>x+E).concat(capTopic(r.caption)+E)}}
  else if(r.title&&!t.trim()){const ph=await phrase(r.title);if(ph){const E=ext(f.name)?'.'+ext(f.name):'';p.topic=ph;p.type='Logo';name=clean(ph)+E;smart=[clean(ph.split(' ').slice(0,2).join(' '))+E,clean(ph+' Logo')+E];sum='Image showing the text "'+ph+'".'}else{smart=await smartNames(r.title);const E=ext(f.name)?'.'+ext(f.name):'';p.topic=smart[0]||r.title;name=(smart[0]?smart[0]:clean(r.title))+E;smart=smart.slice(1).map(x=>x+E).concat(clean(r.title)+E);sum='Image showing the text "'+r.title+'"'+(smart.length&&p.topic!==r.title?' (reads as '+p.topic+')':'')+'.'}}
- if(card._unsure)sum='Not sure what this picture is, so please check the name. '+sum;if(!p.topic&&!p.org&&!p.detail)name=clean([p.date,p.type||'',clean(stem.replace(/(20\d\d)[-_.]?\d\d[-_.]?\d\d|[_-]\d+$|_\d{6}\b/g,' ').replace(/[_]+/g,' '))].filter(Boolean).join('_')).replace(/-?_-?/g,'_')+(ext(f.name)?'.'+ext(f.name):'');const kb=(f.size/1024).toFixed(1)+' KB';
+ if(card._unsure)sum='Not sure what this picture is, so please check the name. '+sum;if(!p.topic&&!p.org&&!p.detail)name=clean([p.date,p.type||'',clean(stem.replace(/(20\d\d)[-_.]?\d\d[-_.]?\d\d|[_-]\d+$|_\d{6}\b/g,' ').replace(/[_]+/g,' '))].filter(Boolean).join('_')).replace(/-?_-?/g,'_')+(ext(f.name)?'.'+ext(f.name):'');if(r.ai){const E=ext(f.name)?'.'+ext(f.name):'';const n=clean(r.ai.name);p.topic=r.ai.name;p.org=r.ai.org||'';p.type='';name=n+E;smart=p.org&&clean(p.org)!==n?[clean(p.org)+E]:[];sum=r.ai.summary&&r.ai.summary!=='one sentence'?r.ai.summary:'Image of '+r.ai.name+'.';via='AI vision ('+(S.mdl||'model')+')'}else if(aiErr){via+=' (AI failed: '+aiErr+')'}const kb=(f.size/1024).toFixed(1)+' KB';
  card.innerHTML=`<div class="top"><div class="th"></div><div class="info"><h3></h3><div class="m"></div><p class="sum"></p></div></div><div class="kv"></div>
  <label class="m">Suggested name</label><input type="text" class="nm"><div class="alts"></div>
  <div class="row" style="justify-content:flex-start"><button class="p rn"></button><button class="cp">Copy name</button></div>
@@ -262,3 +262,16 @@ async function phrase(raw){const D=await dict();if(!D)return '';const out=[];
   let split=null;for(let i=3;i<=w.length-3;i++){const a=w.slice(0,i),b=w.slice(i);if(D.set.has(a)&&D.set.has(b)){const sc=D.rank.get(a)+D.rank.get(b);if(!split||sc<split.sc)split={a,b,sc}}}
   if(!split)return '';out.push(split.a,split.b)}
  return out.length>=2&&out.length<=6&&new Set(out).size===out.length?out.map(w=>w[0].toUpperCase()+w.slice(1)).join(' '):''}
+
+// AI vision naming for images. On this PC, Ollama is detected and used automatically.
+const ollamaReady=(async()=>{if(S.ep||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
+ try{const j=await(await fetch('http://localhost:11434/api/tags',{signal:AbortSignal.timeout(4000)})).json();
+  if(j.models?.some(m=>m.name.startsWith('qwen2.5vl'))){S.ep='http://localhost:11434/v1/chat/completions';S.mdl='qwen2.5vl:3b'}}catch{}})();
+async function aiImage(f){setStat('AI is looking at '+f.name+' (on this PC this can take a few minutes)...');
+ const bmp=await createImageBitmap(await toPng(f));const k=Math.min(1,Math.sqrt(921600/(bmp.width*bmp.height)));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+ const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
+ const res=await fetch(S.ep,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},S.key?{Authorization:'Bearer '+S.key}:{}),
+  body:JSON.stringify({model:S.mdl||'gpt-4o-mini',temperature:0,response_format:{type:'json_object'},messages:[
+   {role:'system',content:'You name image files. Return JSON: {"summary":"one sentence","org":"brand or company shown, or empty","name":"short file name, 1-5 words, no extension"}. Read any text in the image exactly. If it is a brand logo, name the brand, e.g. Spotify Logo.'},
+   {role:'user',content:[{type:'text',text:'Name this image.'},{type:'image_url',image_url:{url:c.toDataURL('image/png')}}]}]})});
+ if(!res.ok)throw new Error('request '+res.status);const a=JSON.parse((await res.json()).choices[0].message.content);if(!a.name)throw new Error('no name returned');return a}
