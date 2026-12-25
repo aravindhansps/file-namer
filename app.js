@@ -294,3 +294,9 @@ async function dedupe(){const groups={};
  for(const g of Object.values(groups)){if(g.length<2)continue;
   const items=[];for(const c of g){c._traits=c._traits||await traits(c._file);items.push({base:c._base,...c._traits})}
   uniqueNames(items).forEach((n,i)=>{g[i]._auto=g[i].querySelector('.nm').value=n})}}
+
+// Tags above the name are clickable: add the tag to the name, click again to remove it.
+document.addEventListener('click',e=>{const tag=e.target.closest('.kv span');if(!tag)return;const nm=tag.closest('.card').querySelector('.nm');
+ const ext=(nm.value.match(/\.[^.]+$/)||[''])[0];let parts=nm.value.slice(0,nm.value.length-ext.length).split('_').filter(Boolean);const t=clean(tag.textContent);if(!t)return;
+ const has=parts.some(p=>p.toLowerCase()===t.toLowerCase());parts=has?parts.filter(p=>p.toLowerCase()!==t.toLowerCase()):[...parts,t];if(parts.length)nm.value=parts.join('_')+ext});
+new MutationObserver(()=>document.querySelectorAll('.kv span:not([title])').forEach(s=>{s.title='Click to add to or remove from the name';s.style.cursor='pointer'})).observe(document.getElementById('list'),{childList:true,subtree:true});
