@@ -130,12 +130,14 @@ if('launchQueue'in window)launchQueue.setConsumer(async p=>{if(p.files?.length)a
 
 // Rename via folder access: write new name, verify size, then remove old name.
 
-async function findDir(h){for(const d of dirs){try{const p=await d.resolve(h);if(p&&p.length===1)return d}catch{}}return null}
+// Android often cannot link a picked file to a picked folder, so fall back to same name + identical contents.
+async function holds(d,h){try{const p=await d.resolve(h);if(p&&p.length===1)return true}catch{}
+ try{const a=await h.getFile(),b=await(await d.getFileHandle(a.name)).getFile();if(a.size!==b.size)return false;
+  const x=new Uint8Array(await a.arrayBuffer()),y=new Uint8Array(await b.arrayBuffer());return x.every((v,i)=>v===y[i])}catch{return false}}
+async function findDir(h){for(const d of dirs){if(await holds(d,h))return d}return null}
 async function renameInFolder(h,f,n){
  let d=await findDir(h);
-
- if(!d){dirs.length=0;throw new Error('the chosen folder does not directly contain this file. Click Rename again and choose its folder')}
-
+ if(!d){dirs.length=0;throw new Error('"'+(await h.getFile()).name+'" was not found directly inside the chosen folder. Click Rename again and choose the folder that holds it')}
  if((await d.queryPermission({mode:'readwrite'}))!=='granted'&&(await d.requestPermission({mode:'readwrite'}))!=='granted')throw new Error('edit permission was not given');
  try{await d.getFileHandle(n);throw new Error('a file named "'+n+'" already exists')}catch(e){if(e.name!=='NotFoundError')throw e}
  const src=await h.getFile();const nh=await d.getFileHandle(n,{create:true});const w=await nh.createWritable();await w.write(src);await w.close();
